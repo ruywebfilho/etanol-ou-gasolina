@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Etanol ou gasolina?</title>
+<meta name="claude:search" content="Calculadora para descobrir se compensa abastecer com etanol ou gasolina. A pessoa digita o preço de cada litro e, se quiser, o consumo do carro em km/l (ou escolhe um modelo da tabela do Inmetro), e vê qual combustível sai mais barato. Usa a regra dos 70% quando não há consumo. Visual de painel de posto, feito para o celular.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Etanol ou gasolina">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e8eaec; --surface:#f7f8f9; --ink:#15191d; --muted:#5b646c; --line:#c9ced3;
+  --eta:#17824a; --eta-soft:#d5eddf; --gas:#c2570c; --gas-soft:#f6e0cf; --tie:#4a5560;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#101417; --surface:#1a2025; --ink:#eef1f3; --muted:#9aa5ae; --line:#2e373e;
+    --eta:#4cc383; --eta-soft:#16301f; --gas:#f08a43; --gas-soft:#3a2314; --tie:#aab5be;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#101417; --surface:#1a2025; --ink:#eef1f3; --muted:#9aa5ae; --line:#2e373e;
+  --eta:#4cc383; --eta-soft:#16301f; --gas:#f08a43; --gas-soft:#3a2314; --tie:#aab5be;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45;-webkit-text-size-adjust:100%}
+main{max-width:30rem;margin:0 auto;padding:1.5rem 1.1rem 2.5rem}
+h1{font-family:var(--display);font-weight:700;font-size:2.6rem;line-height:1;margin:.4rem 0 .35rem;letter-spacing:.005em}
+.lead{margin:0 0 1.4rem;color:var(--muted);max-width:34ch}
+
+.pumps{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.pump{background:var(--surface);border:2px solid var(--line);border-radius:6px;padding:.8rem .85rem .9rem;border-top-width:8px}
+.pump.eta{border-top-color:var(--eta)}
+.pump.gas{border-top-color:var(--gas)}
+.pump label{display:block;font-weight:600;font-size:1rem}
+.pump small{display:block;color:var(--muted);font-size:.85rem;margin-bottom:.35rem}
+.price{display:flex;align-items:baseline;gap:.3rem;border-bottom:2px solid var(--ink)}
+.price span{font-family:var(--display);font-weight:600;font-size:1.3rem;color:var(--muted)}
+.price input{width:100%;min-width:0;border:0;background:transparent;color:var(--ink);font-family:var(--display);font-weight:700;font-size:2.6rem;line-height:1.1;padding:0;outline:none;border-radius:0}
+.price input::placeholder{color:var(--line)}
+.pump:focus-within{border-color:var(--ink)}
+.pump.eta:focus-within{border-top-color:var(--eta)}
+.pump.gas:focus-within{border-top-color:var(--gas)}
+
+details{margin:1rem 0 0;background:var(--surface);border:2px solid var(--line);border-radius:6px}
+summary{cursor:pointer;padding:.8rem .9rem;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:44px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--display);font-size:1.6rem;line-height:1}
+details[open] summary::after{content:"–"}
+summary:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.km{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;padding:0 .9rem .9rem}
+.km label{font-size:.95rem;font-weight:500}
+.km input{display:block;width:100%;margin-top:.25rem;font:600 1.3rem var(--body);padding:.5rem .6rem;border:2px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+.km p{grid-column:1/-1;margin:0;color:var(--muted);font-size:.9rem}
+
+.result{margin-top:1.4rem;background:var(--surface);border:2px solid var(--line);border-radius:6px;padding:1.1rem 1rem 1.2rem}
+.result[data-v="eta"]{border-color:var(--eta);background:var(--eta-soft)}
+.result[data-v="gas"]{border-color:var(--gas);background:var(--gas-soft)}
+.empty{color:var(--muted);margin:0}
+.verdict{font-family:var(--display);font-weight:700;font-size:2.3rem;line-height:1.05;margin:0 0 .5rem}
+.result[data-v="eta"] .verdict{color:var(--eta)}
+.result[data-v="gas"] .verdict{color:var(--gas)}
+.result[data-v="tie"] .verdict{color:var(--tie)}
+.why{margin:0 0 .35rem}
+.save{margin:.6rem 0 0;font-weight:600}
+
+.meter{margin-top:1.2rem}
+.track{position:relative;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--eta) 0 var(--t),var(--gas) var(--t) 100%)}
+.thr{position:absolute;top:-6px;width:3px;height:26px;background:var(--ink);left:var(--t);transform:translateX(-1px);border-radius:2px}
+.dot{position:absolute;top:50%;width:22px;height:22px;border-radius:50%;background:var(--surface);border:4px solid var(--ink);left:var(--p);transform:translate(-50%,-50%);transition:left .35s ease}
+.ends{display:flex;justify-content:space-between;font-size:.85rem;color:var(--muted);margin-top:.6rem}
+.note{font-size:.88rem;color:var(--muted);margin:.5rem 0 0}
+footer{margin-top:1.6rem;font-size:.85rem;color:var(--muted)}
+.km .full{grid-column:1/-1}
+.km select{display:block;width:100%;margin-top:.25rem;font:500 1.05rem var(--body);padding:.6rem;border:2px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+.favs{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.35rem}
+.chip{display:inline-flex;align-items:stretch;border:2px solid var(--line);border-radius:999px;background:var(--bg);overflow:hidden}
+.chip button{font:500 .95rem var(--body);color:var(--ink);background:transparent;border:0;min-height:44px;cursor:pointer}
+.chip .pick{padding:0 .5rem 0 .9rem;text-align:left}
+.chip .rm{padding:0 .8rem 0 .4rem;font-size:1.2rem;color:var(--muted)}
+.favbtn{display:block;width:100%;min-height:44px;font:600 1rem var(--body);color:var(--ink);background:var(--surface);border:2px solid var(--line);border-radius:4px;cursor:pointer}
+.favbtn[aria-pressed="true"]{border-color:var(--ink)}
+.favbtn:disabled{color:var(--muted);cursor:default}
+@media (prefers-reduced-motion:reduce){.dot{transition:none}}
+.share{margin-top:1.4rem;background:var(--surface);border:2px solid var(--line);border-radius:6px;padding:1rem}
+.share h2{font-family:var(--display);font-weight:700;font-size:1.6rem;line-height:1.1;margin:0 0 .3rem}
+.share p{margin:0 0 .85rem;color:var(--muted)}
+.wa{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:4px;background:#0f7a40;color:#fff;font:600 1.05rem var(--body);text-decoration:none}
+.wa:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (max-width:340px){.pumps,.km{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Etanol ou gasolina?</h1>
+  <p class="lead">Digite o preço dos dois combustíveis no posto e veja qual compensa.</p>
+
+  <div class="pumps">
+    <div class="pump eta">
+      <label for="pe">Etanol</label>
+      <small>preço por litro</small>
+      <div class="price"><span>R$</span><input id="pe" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
+    </div>
+    <div class="pump gas">
+      <label for="pg">Gasolina</label>
+      <small>preço por litro</small>
+      <div class="price"><span>R$</span><input id="pg" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
+    </div>
+  </div>
+
+  <details id="adv" open>
+    <summary>Consumo do meu carro (km por litro)</summary>
+    <div class="km">
+      <div class="full" id="favwrap" hidden><label>Favoritos</label><div class="favs" id="favs"></div></div>
+      <div class="full"><label for="mar">Marca</label><select id="mar"><option value="">Digitar manualmente</option></select></div>
+      <div class="full"><label for="vei">Modelo e versão</label><select id="vei" disabled><option value="">Escolha a marca primeiro</option></select></div>
+      <div class="full"><button type="button" class="favbtn" id="fav" aria-pressed="false" disabled>☆ Marcar como favorito</button></div>
+      <div class="full"><label for="uso">Onde você mais roda</label><select id="uso"><option value="m">Cidade e estrada (média)</option><option value="c">Mais na cidade</option><option value="r">Mais na estrada</option></select></div>
+      <p>Veículos flex da tabela PBEV do Inmetro (atualização de 27/02/2026, 240 versões). Ao escolher um, os campos abaixo são preenchidos e você pode ajustar. O consumo real varia conforme uso e conservação.</p>
+      <div><label for="ke">Com etanol (km/l)</label><input id="ke" inputmode="decimal" autocomplete="off" placeholder="8,5"></div>
+      <div><label for="kg">Com gasolina (km/l)</label><input id="kg" inputmode="decimal" autocomplete="off" placeholder="12"></div>
+      <p>Quantos km seu carro faz com 1 litro de cada combustível. Preenchendo os dois, o cálculo usa o custo real por km. Sem isso, usamos a regra dos 70%.</p>
+    </div>
+  </details>
+
+  <section class="result" id="res" data-v="none" aria-live="polite">
+    <p class="empty" id="empty">Digite os dois preços para ver qual compensa.</p>
+    <div id="out" hidden>
+      <p class="verdict" id="verdict"></p>
+      <p class="why" id="why"></p>
+      <p class="save" id="save" hidden></p>
+      <div class="meter">
+        <div class="track" id="track"><div class="thr"></div><div class="dot" id="dot"></div></div>
+        <div class="ends"><span>Etanol compensa</span><span>Gasolina compensa</span></div>
+        <p class="note" id="note"></p>
+      </div>
+    </div>
+  </section>
+
+  <footer>Dica: no Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início” para usar como app.</footer>
+<section class="share" aria-labelledby="sh">
+    <h2 id="sh">Compartilhe com os amigos</h2>
+    <p>Mande a calculadora para quem também quer economizar no posto.</p>
+    <a class="wa" id="wa" href="#" target="_blank" rel="noopener">Enviar pelo WhatsApp</a>
+  </section>
+</main>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var ids=['pe','pg','ke','kg','mar','vei','uso'];
+  function num(v){var n=parseFloat(String(v).replace(',','.'));return isFinite(n)&&n>0?n:null}
+  function fmt(n,d){return n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})}
+  function pct(n){return fmt(n*100,1).replace(',0','')}
+  function clamp(x){return Math.max(0,Math.min(1,x))}
+
+  function load(){
+    try{
+      var s=JSON.parse(localStorage.getItem('etanol-gasolina')||'{}');
+      ids.forEach(function(i){if(s[i])$(i).value=s[i]});
+      if(s.ke||s.kg)$('adv').open=true;
+    }catch(e){}
+  }
+  function save(){
+    try{
+      var s={};ids.forEach(function(i){s[i]=$(i).value});
+      localStorage.setItem('etanol-gasolina',JSON.stringify(s));
+    }catch(e){}
+  }
+
+  function update(){
+    var pE=num($('pe').value),pG=num($('pg').value),kE=num($('ke').value),kG=num($('kg').value);
+    var res=$('res');
+    if(!pE||!pG){res.dataset.v='none';$('empty').hidden=false;$('out').hidden=true;return}
+    $('empty').hidden=true;$('out').hidden=false;
+
+    var ratio=pE/pG, useKm=!!(kE&&kG), thr=useKm?kE/kG:0.7;
+    var rel=ratio/thr; // custo por km do etanol em relação à gasolina
+    var v=Math.abs(rel-1)<0.01?'tie':(rel<1?'eta':'gas');
+    res.dataset.v=v;
+
+    $('verdict').textContent=v==='eta'?'Abasteça com etanol':v==='gas'?'Abasteça com gasolina':'Tanto faz';
+
+    var why='O etanol custa '+pct(ratio)+'% do preço da gasolina. ';
+    why+=useKm?('Com o consumo do seu carro, ele compensa abaixo de '+pct(thr)+'%.'):'Ele compensa abaixo de 70%.';
+    $('why').textContent=why;
+
+    var sv=$('save');
+    if(useKm){
+      var cE=pE/kE,cG=pG/kG,d=Math.abs(cE-cG)*100;
+      sv.hidden=false;
+      sv.textContent='Etanol: R$ '+fmt(cE,2)+' por km. Gasolina: R$ '+fmt(cG,2)+' por km.'+(v==='tie'?'':' Você economiza R$ '+fmt(d,2)+' a cada 100 km.');
+    }else{sv.hidden=true}
+
+    var scale=function(r){return clamp((r-0.5)/0.5)*100+'%'};
+    var tr=$('track');
+    tr.style.setProperty('--t',scale(thr));
+    tr.style.setProperty('--p',scale(ratio));
+    $('note').textContent='A marca preta é o ponto de equilíbrio ('+pct(thr)+'%). A bolinha mostra onde estão os preços de hoje ('+pct(ratio)+'%).';
+  }
+
+  var DB={"BMW":[["320i Active Flex","2.0-16V","a",7.1,8.6,10.0,12.3],["320i GP Flex","2.0-16V","a",7.6,9.2,10.9,13.3],["320i M Sport Flex","2.0-16V","a",7.4,9.0,10.5,13.1],["320i Sport GP Flex","2.0-16V","a",7.6,9.2,10.9,13.3]],"CAOA Chery":[["TIGGO 5X PRO","1.5T-16V","a",6.6,8.0,10.0,11.7],["TIGGO 5X PRO HA","1.5T-16V","a",8.1,8.5,11.4,11.8],["TIGGO 5X SPORT","1.5T-16V","a",6.6,8.0,10.0,11.7],["TIGGO 7 PRO HA","1.5T-16V","a",7.8,8.3,11.1,11.6],["TIGGO 7 SPORT","1.5T-16V","a",6.7,8.6,10.4,12.6]],"Chevrolet":[["MONTANA LT","1.2T-12V","m",8.4,9.7,12.3,13.7],["MONTANA LTZ","1.2T-12V","a",7.5,9.7,11.0,13.5],["MONTANA MT","1.2T-12V","m",8.4,9.7,12.3,13.7],["MONTANA PREMIER","1.2T-12V","a",7.5,9.7,11.0,13.5],["MONTANA RS","1.2T-12V","a",7.5,9.7,11.0,13.5],["ONIX AT","1.0T-12V","a",8.6,10.9,12.1,15.3],["ONIX LOG","1.0-12V","m",9.5,11.3,13.5,16.3],["ONIX LT","1.0T-12V","a",8.6,10.9,12.1,15.3],["ONIX LTZ","1.0T-12V","a",8.6,10.9,12.1,15.3],["ONIX MT","1.0-12V","m",9.5,11.3,13.5,16.3],["ONIX MT","1.0T-12V","m",9.8,12.4,13.7,17.7],["ONIX PLUS AT","1.0T-12V","a",8.5,11.2,12.2,16.0],["ONIX PLUS LT","1.0T-12V","a",8.5,11.2,12.2,16.0],["ONIX PLUS LTZ","1.0T-12V","a",8.5,11.2,12.2,16.0],["ONIX PLUS MT","1.0-12V","m",9.8,12.1,13.9,17.1],["ONIX PLUS MT","1.0T-12V","m",9.2,12.3,13.3,16.8],["ONIX PLUS PREMIER","1.0T-12V","a",8.5,11.2,12.2,16.0],["ONIX PREMIER","1.0T-12V","a",8.6,10.9,12.1,15.3],["ONIX RS","1.0T-12V","a",8.2,10.1,11.8,14.5],["SPIN AT","1.8L-8V","a",7.1,9.1,10.1,13.1],["SPIN LT","1.8L-8V","m",7.8,8.8,11.0,12.6],["SPIN LT","1.8L-8V","a",7.1,9.1,10.1,13.1],["SPIN LTZ","1.8L-8V","a",7.1,9.1,10.1,13.1],["SPIN PREMIER","1.8L-8V","a",7.1,9.1,10.1,13.1],["TRACKER AT","1.0T-12V","a",8.1,9.9,11.5,13.8],["TRACKER LT","1.0T-12V","a",8.1,9.9,11.5,13.8],["TRACKER LTZ","1.0T-12V","a",8.1,9.9,11.5,13.8],["TRACKER PREMIER","1.2T-12V","a",7.6,9.7,11.0,13.7],["TRACKER RS","1.2T-12V","a",7.6,9.7,11.0,13.7]],"Citroen":[["AIRCROSS 7 FL","1.0T-12V","a",7.9,9.1,11.2,13.0],["AIRCROSS 7 FL PK","1.0T-12V","a",7.9,9.1,11.2,13.0],["AIRCROSS 7 SH","1.0T-12V","a",7.9,9.1,11.2,13.0],["AIRCROSS FL","1.0T-12V","a",7.9,9.1,11.2,13.0],["AIRCROSS FL PK","1.0T-12V","a",7.9,9.1,11.2,13.0],["AIRCROSS SH","1.0T-12V","a",7.9,9.1,11.2,13.0],["AIRCROSS XTR","1.0T-12V","a",7.6,8.9,11.0,12.6],["AIRCROSS XTR 7","1.0T-12V","a",7.6,8.9,11.0,12.6],["BASALT FEEL 1.0","1.0-6V","m",9.2,10.1,13.2,14.3],["BASALT FL PKT200","1.0T-12V","a",8.4,9.6,12.1,13.7],["BASALT LIVE 1.0","1.0-6V","m",9.2,10.1,13.2,14.3],["BASALT SHINE T200","1.0T-12V","a",8.4,9.6,12.1,13.7],["BASALT T200 DARK","1.0T-12V","a",8.4,9.6,12.1,13.7],["C3 FEEL 1.0","1.0-6V","m",9.3,10.3,13.2,14.5],["C3 LIVE 1.0","1.0-6V","m",9.3,10.3,13.2,14.5],["C3 LIVE PK 1.0","1.0-6V","m",9.3,10.3,13.2,14.5],["C3 XTR 1.0","1.0-6V","m",9.5,10.3,13.0,14.2],["C3 YOU 1.0T CVT","1.0T-12V","a",8.1,8.9,11.5,12.9]],"Fiat":[["ARGO 1.0","1.0-6V","m",9.4,10.4,13.6,14.5],["ARGO DRIVE 1.0","1.0-6V","m",9.4,10.4,13.6,14.5],["ARGO DRIVE 1.3 AT","1.3-8V","a",9.0,10.3,12.8,14.3],["ARGO ENDUR 1.3 MT","1.3-8V","m",8.9,10.2,12.9,14.7],["ARGO TREKKING 1.3","1.3-8V","m",8.9,10.2,12.9,14.7],["ARGO TREKKING 1.3AT","1.3-8V","a",9.0,10.3,12.8,14.3],["CRONOS 1.0","1.0-6V","m",9.7,11.2,13.4,15.9],["CRONOS DRIVE 1.0","1.0-6V","m",9.7,11.2,13.4,15.9],["CRONOS DRIVE 1.3","1.3-8V","m",9.2,11.0,13.3,15.7],["CRONOS DRIVE1.3AT","1.3-8V","a",8.9,10.7,12.6,14.6],["CRONOS PREC 1.3AT","1.3-8V","a",8.9,10.7,12.6,14.6],["FASTBACK ABARTH 270","1.3T-16V","a",7.3,9.1,10.8,12.9],["FASTBACK AUDACE HYB","1.0T-12V","a",8.9,9.8,12.6,13.9],["FASTBACK IMPETUS HY","1.0T-12V","a",8.9,9.8,12.6,13.9],["FASTBACK LIMITED ED","1.3T-16V","a",7.8,9.8,11.3,13.6],["FASTBACK TURBO 200","1.0T-12V","a",8.5,10.1,12.1,14.3],["FIORINO ENDURANCE","1.3-8V","m",8.7,9.6,12.4,13.6],["MOBI LIKE","1.0-6V","m",10.1,11.1,14.5,15.8],["MOBI TREKKING","1.0-6V","m",9.8,10.6,14.0,15.1],["PULSE ABARTH 270","1.3T-16V","a",7.2,8.8,10.5,12.2],["PULSE AUDACE HYB","1.0T-12V","a",9.3,10.2,13.4,14.4],["PULSE DRIVE AT","1.3-8V","a",8.9,10.5,13.0,14.7],["PULSE DRIVE MT","1.3-8V","m",9.0,10.3,12.6,14.5],["PULSE DRIVE TF 200","1.0T-12V","a",8.6,10.0,12.3,14.4],["PULSE IMPETUS HYB","1.0T-12V","a",9.3,10.2,13.4,14.4],["STRADA ENDURAN CS13","1.3-8V","m",9.1,10.1,13.0,14.7],["STRADA FREEDOM CD13","1.3-8V","m",8.9,10.1,12.8,14.4],["STRADA FREEDOM CS13","1.3-8V","m",9.1,10.1,13.0,14.7],["STRADA RANCH T200AT","1.0T-12V","a",8.3,9.2,11.9,13.1],["STRADA ULTRA T200AT","1.0T-12V","a",8.3,9.2,11.9,13.1],["STRADA VOLCANO 13AT","1.3-8V","a",8.9,9.7,12.6,13.5],["STRADA VOLCANO CD13","1.3-8V","m",8.9,9.8,12.4,13.9],["TORO ENDUR T270 AT","1.3T-16V","a",6.8,7.9,9.8,11.2],["TORO FREED T270 AT","1.3T-16V","a",6.5,7.8,9.4,10.8],["TORO ULTRA T270 AT","1.3T-16V","a",6.5,7.8,9.4,10.8],["TORO VOLC T270 AT","1.3T-16V","a",6.5,7.8,9.4,10.8]],"Honda":[["CITY EX","1.5-16V","a",9.3,10.4,12.8,15.5],["CITY EXL","1.5-16V","a",9.3,10.4,12.8,15.5],["CITY HATCH EX","1.5-16V","a",9.2,10.5,13.2,15.0],["CITY HATCH EXL","1.5-16V","a",9.2,10.5,13.2,15.0],["CITY HATCH LX","1.5-16V","a",9.2,10.5,13.2,15.0],["CITY HATCH TOURING","1.5-16V","a",9.2,10.5,13.2,15.0],["CITY HATCH TOURING SPORT","1.5-16V","a",9.2,10.5,13.2,15.0],["CITY LX","1.5-16V","a",9.3,10.4,12.8,15.5],["CITY TOURING","1.5-16V","a",9.3,10.4,12.8,15.5],["HR-V (mod. 26) ADVANCE","1.5T-16V","a",8.1,9.1,11.5,12.9],["HR-V (mod. 26) TOURING","1.5T-16V","a",8.1,9.1,11.5,12.9],["HR-V ADVANCE","1.5T-16V","a",8.0,9.2,11.3,13.0],["HR-V EX","1.5-16V","a",8.8,9.9,12.5,13.9],["HR-V EXL","1.5-16V","a",8.8,9.9,12.5,13.9],["HR-V TOURING","1.5T-16V","a",8.0,9.2,11.3,13.0],["WR-V EX","1.5-16V","a",8.2,8.9,12.0,12.8],["WR-V EXL","1.5-16V","a",8.2,8.9,12.0,12.8]],"Hyundai":[["CRETA Comfort","1.0-12V T","a",8.4,9.0,12.0,12.7],["CRETA Comfort Safety","1.0-12V T","a",8.4,9.0,12.0,12.7],["CRETA Limited","1.0-12V T","a",8.4,9.0,12.0,12.7],["CRETA N Line","1.0-12V T","a",8.4,9.0,12.0,12.7],["CRETA Platinum","1.0-12V T","a",8.4,9.0,12.0,12.7],["HB20 Comfort","1.0-12V","m",9.9,10.7,13.3,15.4],["HB20 Limited","1.0-12V","m",9.9,10.7,13.3,15.4],["HB20 Limited","1.0-12V T","a",9.2,10.2,13.2,14.7],["HB20 Platinum","1.0-12V T","a",9.2,10.2,13.2,14.7],["HB20 Sense","1.0-12V","m",9.9,10.7,13.3,15.4],["HB20S Comfort","1.0-12V","m",9.7,10.9,13.4,15.4],["HB20S Limited","1.0-12V","m",9.7,10.9,13.4,15.4],["HB20S Limited","1.0-12V T","a",9.2,10.7,13.0,15.2],["HB20S Platinum","1.0-12V T","a",9.2,10.7,13.0,15.2]],"Jeep":[["COMMANDER LIM 7 270","1.3T-16V","a",6.9,8.3,10.0,11.5],["COMMANDER LON 7 270","1.3T-16V","a",6.9,8.3,10.0,11.5],["COMMANDER OVE 7 270","1.3T-16V","a",6.9,8.3,10.0,11.5],["COMPASS BLACKHAWK F","2.0T-16V","a",6.0,7.6,8.5,11.0],["COMPASS LIMITED T","1.3T-16V","a",7.3,8.6,10.1,12.1],["COMPASS LONGITUDE T","1.3T-16V","a",7.3,8.6,10.1,12.1],["COMPASS SERIE S T","1.3T-16V","a",7.3,8.6,10.1,12.1],["COMPASS SPORT T","1.3T-16V","a",7.3,8.6,10.1,12.1],["RENEGADE ALTIT T270","1.3T-16V","a",7.8,8.9,11.1,12.4],["RENEGADE LGTD T270","1.3T-16V","a",7.8,8.9,11.1,12.4],["RENEGADE SAHARA","1.3T-16V","a",7.8,8.9,11.1,12.4],["RENEGADE SPT T FLEX","1.3T-16V","a",7.8,8.9,11.1,12.4],["RENEGADE SPT TURBO","1.3T-16V","a",7.8,8.9,11.1,12.4],["RENEGADE WILLYS 4x4","1.3T-16V","a",6.3,7.4,9.2,10.1]],"Land Rover":[["DISCOVERY SPORT P250FF LE","2.0-16V","a",5.1,6.6,7.2,9.6],["DISCOVERY SPORT P250FF LE 7L","2.0-16V","a",5.1,6.6,7.2,9.6],["DISCOVERY SPORT P250FF SE D","2.0-16V","a",5.1,6.6,7.2,9.6],["DISCOVERY SPORT P250FF SED7L","2.0-16V","a",5.1,6.6,7.2,9.6],["EVOQUE P250FF AB","2.0-16V","a",5.1,6.6,7.4,9.4]],"Nissan":[["Kait ADVANCE","1.6-16V","a",7.8,9.4,11.3,13.7],["Kait EXCLUSIVE","1.6-16V","a",7.5,8.7,11.0,12.5],["Kait SENSE","1.6-16V","a",7.8,9.4,11.3,13.7],["Kicks ADVANCE AT","1.0 12V","a",8.3,9.9,11.7,14.3],["Kicks EXCLUSIV AT","1.0 12V","a",8.3,9.9,11.7,14.3],["Kicks PLATINUM AT","1.0 12V","a",8.3,9.9,11.7,14.3],["Kicks SENSE AT","1.0 12V","a",8.3,9.9,11.7,14.3],["Versa ADVNC CVT","1.6-16V","a",7.9,10.5,11.5,15.0],["Versa EXCL CVT","1.6-16V","a",7.9,10.5,11.5,15.0],["Versa SENSE CVT","1.6-16V","a",7.9,10.5,11.5,15.0],["Versa SR CVT","1.6-16V","a",7.9,10.5,11.5,15.0]],"Peugeot":[["2008 ACT T200","1.0T-12V","a",8.5,9.8,12.0,14.1],["2008 ALLU T200","1.0T-12V","a",8.5,9.8,12.0,14.1],["2008 GT HYBRID","1.0T-12V","a",9.0,9.6,13.0,13.7],["2008 GT T200","1.0T-12V","a",8.5,9.8,12.0,14.1],["208 ACTIVE MT","1.0-6V","m",9.5,10.8,13.6,15.3],["208 ALLUR T200","1.0T-12V","a",8.3,9.7,12.0,13.7],["208 GT HYBRID","1.0T-12V","a",9.1,9.6,13.0,13.8],["208 GT T200","1.0T-12V","a",8.3,9.7,12.0,13.7],["208 STYLE MT","1.0-6V","m",9.5,10.8,13.6,15.3],["PARTRAPID BUSIPK","1.3-8V","m",8.7,9.6,12.4,13.6]],"Renault":[["BOREAL EVO","1.3-16V","a",7.8,9.4,11.2,13.6],["BOREAL ICO","1.3-16V","a",7.8,9.4,11.2,13.6],["BOREAL TECH","1.3-16V","a",7.8,9.4,11.2,13.6],["DUSTER DUSTER ICO TCE","1.3-16V","a",7.5,8.6,10.9,12.3],["DUSTER DUSTER ICO16 CVT","1.6-16V","a",7.5,8.3,10.8,11.4],["DUSTER DUSTER ICOP CVT","1.6-16V","a",7.5,8.3,10.8,11.4],["DUSTER DUSTER ICOUT TCE","1.3-16V","a",7.5,8.6,10.9,12.3],["DUSTER DUSTER INT 16","1.6-16V","m",7.6,8.4,11.2,12.3],["DUSTER DUSTER INTP CVT","1.6-16V","a",7.5,8.3,10.8,11.4],["DUSTER DUSTER INTP MT","1.6-16V","m",7.6,8.4,11.2,12.3],["DUSTER DUSTER LIF16 CVT","1.6-16V","a",7.5,8.3,10.8,11.4],["DUSTER DUSTER ZEN 16","1.6-16V","m",7.6,8.4,11.2,12.3],["DUSTER DUSTER ZEN13TCE","1.3-16V","a",7.5,8.6,10.9,12.3],["DUSTER DUSTER ZEN16 CVT","1.6-16V","a",7.5,8.3,10.8,11.4],["DUSTER DUSTERINT16 CVT","1.6-16V","a",7.5,8.3,10.8,11.4],["KANGOO ADV16","1.6-16V","m",7.6,8.1,11.0,11.7],["KANGOO EX PRO","1.6-16V","m",7.6,8.1,11.0,11.7],["KANGOO SRT16","1.6-16V","m",7.6,8.1,11.0,11.7],["KARDIAN 10T AT","1.0 12V","a",8.8,9.8,12.2,13.8],["KARDIAN EVO AT","1.0 12V","m",8.8,10.2,12.7,14.7],["KARDIAN EVO MT","1.0 12V","m",8.8,10.2,12.7,14.7],["KARDIAN ICO AT","1.0 12V","a",8.8,9.8,12.2,13.8],["KARDIAN TECH AT","1.0 12V","a",8.8,9.7,12.8,13.9],["KWID ICONIC 2","1.0-12V","m",10.4,10.7,14.4,15.4],["KWID INTENSE 2","1.0-12V","m",10.4,10.7,14.4,15.4],["KWID INTENSE BITON","1.0-12V","m",10.4,10.7,14.4,15.4],["KWID LIFE 2","1.0-12V","m",10.4,10.7,14.4,15.4],["KWID OUTSIDER 2","1.0-12V","m",10.4,10.7,14.4,15.4],["KWID ZEN 2","1.0-12V","m",10.4,10.7,14.4,15.4],["OROCH Intense16M","1.6-16V","m",7.6,8.1,11.3,11.7],["OROCH PRO 16","1.6-16V","m",7.6,8.1,11.3,11.7]],"Toyota":[["COROLLA ALTIS HV","1.8 16V","a",12.5,10.7,17.5,15.2],["COROLLA APREMIUMH","1.8 16V","a",12.5,10.7,17.5,15.2],["COROLLA COROLLA ALTIS 20","2.0-16V","a",8.3,10.1,11.6,14.6],["COROLLA COROLLA GLI","2.0-16V","a",8.3,10.1,11.6,14.6],["COROLLA COROLLA GLI 20","2.0-16V","a",8.3,10.1,11.6,14.6],["COROLLA COROLLA GRS","2.0-16V","a",8.3,10.1,11.6,14.6],["COROLLA COROLLA XEI 20","2.0-16V","a",8.3,10.1,11.6,14.6],["COROLLA CROSS GRS","2.0-16V","a",7.9,9.2,11.5,13.1],["COROLLA CROSS XR 20","2.0-16V","a",7.9,9.2,11.5,13.1],["COROLLA CROSS XRE 20","2.0-16V","a",7.9,9.2,11.5,13.1],["COROLLA CROSS XRV HYBRID","1.8-16V","a",11.6,9.9,16.6,14.0],["COROLLA CROSS XRX 20","2.0-16V","a",7.9,9.2,11.5,13.1],["COROLLA CROSS XRX HYBRID","1.8-16V","a",11.6,9.9,16.6,14.0],["COROLLA GLI HEV","1.8 16V","a",12.5,10.7,17.5,15.2],["YARIS CROSS FLEX XR FLEX","1.5-16V","a",8.8,10.2,12.6,14.3],["YARIS CROSS FLEX XRE FLEX","1.5-16V","a",8.8,10.2,12.6,14.3],["YARIS CROSS FLEX XRX FLEX","1.5-16V","a",8.8,10.2,12.6,14.3],["YARIS CROSS XRE-HYBRID","1.5-16V","a",13.2,10.7,17.9,15.3],["YARIS CROSS XRX-HYBRID","1.5-16V","a",13.2,10.7,17.9,15.3]],"VW":[["NIVUS COMFORTLINE 200TSI AUTOMÁTICO","1.0-12V","a",8.6,10.3,12.4,14.8],["NIVUS GTS 1.4TSI AUTOMÁTICO","1.4-16V","a",8.1,9.9,11.6,14.2],["NIVUS HIGHLINE 200TSI AUTOMÁTICO","1.0-12V","a",8.6,10.3,12.4,14.8],["POLO COMFORTLINE AUTOMÁTICO","1.0-12V","a",9.0,11.1,13.1,16.1],["POLO HIGHLINE TSI AUTOMÁTICO","1.0-12V","a",8.8,10.7,12.5,15.2],["POLO MPI","1.0-12V","m",9.3,10.9,13.5,15.7],["POLO SENSE TSI AUTOMÁTICO","1.0-12V","a",9.0,11.1,13.1,16.1],["SAVEIRO CABINE DUPLA EXTREME MF","1.6-16V","m",7.9,8.7,11.3,12.4],["SAVEIRO CABINE DUPLA ROBUST MF","1.6-16V","m",7.9,8.7,11.3,12.4],["SAVEIRO CABINE SIMPLES TRENDLINE MF","1.6-16V","m",7.7,8.8,11.2,12.9],["T CROSS 200TSI AUTOMATICO","1.0-12V","a",8.5,10.2,12.1,14.5],["T CROSS COMFORTLINE 200TSI AUTOMÁTICO","1.0-12V","a",8.5,10.2,12.1,14.5],["T CROSS EXTREME 250TSI AUTOMÁTICO","1.4-16V","a",8.2,9.9,11.8,14.2],["T CROSS HIGHLINE 250TSI AUTOMÁTICO","1.4-16V","a",8.2,9.9,11.8,14.2],["T CROSS SENSE 200TSI AUTOMATICO","1.0-12V","a",8.5,10.2,12.1,14.5],["TAOS COMFORTLINE 250TSI AUTOMÁTICO","1.4-16V","a",7.7,9.3,11.1,13.3],["TAOS HIGHLINE 250TSI AUTOMÁTICO","1.4-16V","a",7.7,9.3,11.1,13.3],["TERA COMFORT TSI","1.0-12V","a",8.6,10.3,12.2,14.5],["TERA HIGH TSI","1.0-12V","a",8.6,10.3,12.2,14.5],["TERA MPI","1.0-12V","m",9.3,10.4,13.4,15.0],["TERA TSI","1.0-12V","m",9.0,10.3,12.9,15.0],["VIRTUS COMFORTLINE 200TSI AUTOMÁTICO","1.0-12V","a",8.3,10.2,12.1,14.7],["VIRTUS EXCLUSIVE 250TSI AUTOMÁTICO","1.4-16V","a",8.1,9.9,11.7,14.0],["VIRTUS HIGHLINE 200TSI AUTOMÁTICO","1.0-12V","a",8.3,10.2,12.1,14.7],["VIRTUS SENSE TSI MECÂNICO","1.0-12V","m",9.2,11.2,13.2,15.8],["VIRTUS TSI AUTOMÁTICO","1.0-12V","a",8.5,10.4,12.2,14.9],["VIRTUS TSI MECÂNICO","1.0-12V","m",9.2,11.2,13.2,15.8]]};
+  var mar=$('mar'),vei=$('vei');
+  Object.keys(DB).forEach(function(b){mar.add(new Option(b,b))});
+  function lab(v){return v[0]+' · '+v[1]+' · '+(v[2]==='m'?'manual':'automático')}
+  function models(){
+    var b=mar.value;vei.innerHTML='';
+    vei.add(new Option(b?'Escolha o modelo':'Escolha a marca primeiro',''));
+    vei.disabled=!b;
+    if(b)DB[b].forEach(function(v,i){vei.add(new Option(lab(v),i))});
+  }
+  models();
+  function dec(x){return String(Math.round(x*10)/10).replace('.',',')}
+  function fill(){
+    var b=mar.value,v=b&&vei.value!==''?DB[b][vei.value]:null;if(!v)return;
+    var u=$('uso').value;
+    var e=u==='c'?v[3]:u==='r'?v[4]:(v[3]+v[4])/2,g=u==='c'?v[5]:u==='r'?v[6]:(v[5]+v[6])/2;
+    $('ke').value=dec(e);$('kg').value=dec(g);save();update();
+  }
+  function restore(){
+    if(!mar.value)return;
+    var keep='';try{keep=JSON.parse(localStorage.getItem('etanol-gasolina')||'{}').vei||''}catch(e){}
+    models();if(keep!=='')vei.value=keep;
+  }
+  mar.addEventListener('change',function(){models();syncFav();save();update()});
+  ['vei','uso'].forEach(function(i){$(i).addEventListener('change',fill)});
+  ['ke','kg'].forEach(function(i){$(i).addEventListener('input',function(){vei.value='';syncFav()})});
+  var FK='etanol-gasolina-fav';
+  var favs=[];
+  try{favs=JSON.parse(localStorage.getItem(FK)||'[]')}catch(e){}
+  function favSave(){try{localStorage.setItem(FK,JSON.stringify(favs))}catch(e){}}
+  function keyOf(b,v){return b+'|'+v[0]+'|'+v[1]+'|'+v[2]}
+  function curKey(){var b=mar.value;return b&&vei.value!==''?keyOf(b,DB[b][vei.value]):null}
+  function renderFav(){
+    var box=$('favs');box.innerHTML='';
+    favs=favs.filter(function(k){var b=k.split('|')[0];return (DB[b]||[]).some(function(v){return keyOf(b,v)===k})});
+    $('favwrap').hidden=!favs.length;
+    favs.forEach(function(k){
+      var b=k.split('|')[0],row=DB[b].filter(function(v){return keyOf(b,v)===k})[0];
+      var c=document.createElement('span');c.className='chip';
+      var s=document.createElement('button');s.type='button';s.className='pick';s.textContent=b+' '+row[0];
+      s.onclick=function(){mar.value=b;models();vei.value=String(DB[b].indexOf(row));fill();syncFav()};
+      var x=document.createElement('button');x.type='button';x.className='rm';x.textContent='×';x.setAttribute('aria-label','Remover '+b+' '+row[0]+' dos favoritos');
+      x.onclick=function(){favs=favs.filter(function(f){return f!==k});favSave();renderFav();syncFav()};
+      c.appendChild(s);c.appendChild(x);box.appendChild(c);
+    });
+  }
+  function syncFav(){
+    var k=curKey(),btn=$('fav'),on=!!k&&favs.indexOf(k)>-1;
+    btn.disabled=!k;btn.setAttribute('aria-pressed',on?'true':'false');
+    btn.textContent=on?'★ Nos favoritos (toque para remover)':'☆ Marcar como favorito';
+  }
+  $('fav').addEventListener('click',function(){
+    var k=curKey();if(!k)return;
+    var n=favs.indexOf(k);if(n>-1)favs.splice(n,1);else favs.push(k);
+    favSave();renderFav();syncFav();
+  });
+  vei.addEventListener('change',syncFav);
+  ids.forEach(function(i){$(i).addEventListener('input',function(){save();update()})});
+  (function(){
+    var u=location.href.split('#')[0],t='Descubra se compensa abastecer com etanol ou gasolina';
+    if(/^https?:/.test(u))t+=': '+u;
+    $('wa').href='https://wa.me/?text='+encodeURIComponent(t);
+  })();
+  load();restore();renderFav();syncFav();update();
+})();
+</script>
+</body>
+</html>
